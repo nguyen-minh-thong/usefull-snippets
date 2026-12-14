@@ -1,0 +1,50 @@
+//Using elementor /frontend/widget/before_render hook to change button content
+add_action( 'elementor/frontend/widget/before_render', function( $widget ) {
+    // Only run on single wpsl_stores posts
+    if ( ! is_singular( 'wpsl_stores' ) ) {
+        return;
+    }
+
+    // Only target Elementor's Button widget
+    if ( 'button' !== $widget->get_name() ) {
+        return;
+    }
+
+    $settings = $widget->get_settings_for_display();
+
+    // Check if the button text matches (case-insensitive)
+    if ( isset( $settings['text'] ) && strcasecmp( trim( $settings['text'] ), 'Become a member' ) === 0 ) {
+        $widget->set_render_attribute( 'button', 'href', esc_url( home_url( '/become-a-member/' ) ) );
+    }
+} );
+
+
+//Using elementor/widget/render_content if the buttin inside another widget
+add_filter( 'elementor/widget/render_content', function( $content, $widget ) {
+    if ( ! is_singular( 'wpsl_stores' ) ) {
+        return $content;
+    }
+
+    // Check if the widget HTML contains the target button text
+    if ( stripos( $content, '<span class="elementor-button-text">Become a member</span>' ) !== false ) {
+        $target_url = esc_url( home_url( '/become-a-member/' ) );
+
+        // Replace existing href="..." or add href if missing on the <a> tag
+        if ( preg_match( '/<a\b[^>]*href=["\'][^"\']*["\'][^>]*>/i', $content ) ) {
+            $content = preg_replace(
+                '/(<a\b[^>]*href=["\'])[^"\']*(["\'][^>]*>)/i',
+                '$1' . $target_url . '$2',
+                $content
+            );
+        } else {
+            $content = preg_replace(
+                '/<a\b/i',
+                '<a href="' . $target_url . '"',
+                $content,
+                1
+            );
+        }
+    }
+
+    return $content;
+}, 10, 2 );
