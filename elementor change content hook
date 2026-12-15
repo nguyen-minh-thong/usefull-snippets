@@ -25,26 +25,33 @@ add_filter( 'elementor/widget/render_content', function( $content, $widget ) {
         return $content;
     }
 
-    // Check if the widget HTML contains the target button text
-    if ( stripos( $content, '<span class="elementor-button-text">Become a member</span>' ) !== false ) {
-        $target_url = esc_url( home_url( '/become-a-member/' ) );
-
-        // Replace existing href="..." or add href if missing on the <a> tag
-        if ( preg_match( '/<a\b[^>]*href=["\'][^"\']*["\'][^>]*>/i', $content ) ) {
-            $content = preg_replace(
-                '/(<a\b[^>]*href=["\'])[^"\']*(["\'][^>]*>)/i',
-                '$1' . $target_url . '$2',
-                $content
-            );
-        } else {
-            $content = preg_replace(
-                '/<a\b/i',
-                '<a href="' . $target_url . '"',
-                $content,
-                1
-            );
-        }
+    if ( stripos( $content, 'elementor-button-text' ) === false ) {
+        return $content;
     }
 
-    return $content;
+    $target_url = esc_url( home_url( '/become-a-member/' ) );
+
+    return preg_replace_callback( '/<a\b[^>]*>.*?<\/a>/is', function( $matches ) use ( $target_url ) {
+        $link_html = $matches[0];
+
+        // Match only <a> tags containing the exact Elementor button markup
+        $pattern = '/<span[^>]*class=["\'][^"\']*elementor-button-content-wrapper[^"\']*["\'][^>]*>\s*'
+                 . '<span[^>]*class=["\'][^"\']*elementor-button-text[^"\']*["\'][^>]*>\s*Become a member\s*<\/span>\s*'
+                 . '<\/span>/is';
+
+        if ( preg_match( $pattern, $link_html ) ) {
+            // Update or add href only inside the opening <a> tag
+            $link_html = preg_replace_callback( '/^<a\b[^>]*>/i', function( $a_match ) use ( $target_url ) {
+                $opening_tag = $a_match[0];
+
+                if ( preg_match( '/\bhref=["\'][^"\']*["\']/i', $opening_tag ) ) {
+                    return preg_replace( '/\bhref=["\'][^"\']*["\']/i', 'href="' . $target_url . '"', $opening_tag, 1 );
+                }
+
+                return preg_replace( '/^<a\b/i', '<a href="' . $target_url . '"', $opening_tag, 1 );
+            }, $link_html );
+        }
+
+        return $link_html;
+    }, $content );
 }, 10, 2 );
